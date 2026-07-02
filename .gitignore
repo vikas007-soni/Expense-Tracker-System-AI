@@ -1,0 +1,65 @@
+# =========================
+# Node / JS
+# =========================
+node_modules/
+npm-debug.log
+yarn-error.log
+*.log
+
+# =========================
+# Build Outputs (CRITICAL)
+# =========================
+android/app/build/
+android/build/
+build/
+dist/
+coverage/
+
+# APK / binaries
+*.apk
+
+# =========================
+# AWS CDK
+# =========================
+cdk.out/
+.cdk.staging
+AWS/node_modules/
+
+# =========================
+# Python (optional)
+# =========================
+__pycache__/
+*.pyc
+
+# =========================
+# IDE / Editor
+# =========================
+.idea
+*.iml
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+
+# =========================
+# iOS
+# =========================
+DerivedData
+xcuserdata
+*.xcuserstate
+
+# =========================
+# React Native / Metro
+# =========================
+.metro-health-check*
+
+# =========================
+# Yarn (keep required parts)
+# =========================
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions

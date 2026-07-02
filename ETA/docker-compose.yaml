@@ -1,0 +1,177 @@
+version: "3.8"
+
+services:
+
+  # -----------------------
+  # ZOOKEEPER
+  # -----------------------
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.4
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  # -----------------------
+  # KAFKA
+  # -----------------------
+  kafka:
+    image: confluentinc/cp-kafka:7.4.4
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  # -----------------------
+  # MYSQL
+  # -----------------------
+  mysql:
+    image: mysql:8.3.0
+    container_name: mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_USER: test
+      MYSQL_PASSWORD: password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-db:/var/lib/mysql
+      - ./Infrastructure/Api_Gateway/MySQL/init:/docker-entrypoint-initdb.d
+
+  # -----------------------
+  # AUTH SERVICE
+  # -----------------------
+  authservice:
+    build:
+      context: ./Apps/Services/authservice
+    container_name: authservice
+    ports:
+      - "9898:9898"
+    environment:
+      KAFKA_HOST: kafka
+      KAFKA_PORT: 9092
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: authservice
+    depends_on:
+      - kafka
+      - mysql
+
+  # -----------------------
+  # USER SERVICE
+  # -----------------------
+  userservice:
+    build:
+      context: ./Apps/Services/userservice
+    container_name: userservice
+    ports:
+      - "9810:9810"
+    environment:
+      KAFKA_HOST: kafka
+      KAFKA_PORT: 9092
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: userservice
+    depends_on:
+      - kafka
+      - mysql
+
+  # -----------------------
+  # EXPENSE SERVICE
+  # -----------------------
+  expenseservice:
+    build:
+      context: ./Apps/Services/expenseservice
+    container_name: expenseservice
+    ports:
+      - "9820:9820"
+    environment:
+      KAFKA_HOST: kafka
+      KAFKA_PORT: 9092
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: expenseservice
+    depends_on:
+      - kafka
+      - mysql
+
+  # -----------------------
+  # DATA SCIENCE SERVICE
+  # -----------------------
+  dsservice:
+    build:
+      context: ./Apps/Services/dsservice
+    container_name: dsservice
+    ports:
+      - "8010:8010"
+    environment:
+      KAFKA_HOST: kafka
+      KAFKA_PORT: 9092
+      OPENAI_API_KEY: Ne4MgcJ0QE8Qrbz3517YB7ullTjQPJio
+    depends_on:
+      - kafka
+      - redis
+        
+  # ---------------------
+  # Redis
+  # --------------------
+  redis :
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  # -----------------------
+  # KONG API GATEWAY
+  # -----------------------
+  kong:
+    build:
+      context: ./Infrastructure/Api_Gateway/Kong
+    container_name: kong
+    volumes:
+      - ./Infrastructure/Api_Gateway/Kong/config:/usr/local/kong/declarative
+      # - ./Infrastructure/Api_Gateway/Kong/custom-plugins:/usr/local/share/lua/5.1/kong/plugins
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: "/usr/local/kong/declarative/kong.yml"
+
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001, 0.0.0.0:8444 ssl"
+      KONG_PROXY_LISTEN: "0.0.0.0:8000, 0.0.0.0:8443 ssl"
+
+      KONG_LOG_LEVEL: debug
+
+      KONG_PLUGINS: "bundled,custom-auth"
+
+      # KONG_LUA_PACKAGE_PATH: "/usr/local/share/lua/5.1/?.lua;;"
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+      - "8443:8443"
+      - "8444:8444"
+    depends_on:
+      - authservice
+      - userservice
+      - expenseservice
+      - dsservice
+
+volumes:
+  mysql-db:

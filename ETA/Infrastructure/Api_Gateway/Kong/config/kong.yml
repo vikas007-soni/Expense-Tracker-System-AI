@@ -1,0 +1,73 @@
+_format_version: "2.1"
+_transform: true
+
+services:
+# in local kong service definition not req
+  # - name: kong-status
+  #   url: http://localhost:8001
+  #   routes:
+  #     - name: status-route
+  #       paths:
+  #         - /status
+  #       strip_path: true
+  #   plugins:
+  #     - name: request-termination
+  #       config:
+  #         status_code: 200
+  #         message: "OK"
+
+  #  EXPENSE SERVICE 
+
+  - name: expense-service
+    url: http://expenseservice:9820
+    routes:
+      - name: expense-route
+        paths:
+          - /expense/v1
+        strip_path: false
+        preserve_host: false
+    plugins:
+      - name: custom-auth
+        config:
+          auth_service_url: "http://authservice:9898/auth/v1/ping"
+      # Added rate limiting: Max 50 requests per minute
+      - name: rate-limiting
+        config:
+          minute: 50
+          policy: local
+  
+  # DATA SCIENCE SERVICE (IMPORTANT)
+
+  - name: data-science-service
+    url: http://dsservice:8010
+    routes:
+      - name: ds-route
+        paths:
+          - /v1/ds
+        strip_path: false
+        preserve_host: false
+    plugins:
+      - name: custom-auth
+        config:
+          auth_service_url: "http://authservice:9898/auth/v1/ping"
+      # Added rate limiting: Max 10 requests per minute
+      - name: rate-limiting
+        config:
+          minute: 10
+          policy: local
+  
+  #  AUTH SERVICE (STRICT)
+  - name: auth-service
+    url: http://authservice:9898
+    routes:
+      - name: auth-route
+        paths:
+          - /auth/v1
+        strip_path: false
+        preserve_host: false
+    plugins:
+      # Added strict rate limiting: Max 5 requests per minute
+      - name: rate-limiting
+        config:
+          minute: 5
+          policy: local
